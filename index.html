@@ -1,0 +1,111 @@
+/* ══════════════════════════════════════════════════════
+   TABLE.JS — Tabla detallada con búsqueda, orden y paginación
+   ══════════════════════════════════════════════════════ */
+
+let currentPage = 1;
+let sortCol     = null;
+let sortDir     = 'asc';
+
+/* ════════════════════════════════════
+   RENDER TABLA
+   ════════════════════════════════════ */
+function renderTable() {
+  const srch = document.getElementById('tsearch-inp').value.toLowerCase();
+
+  // Filtrar por búsqueda libre
+  let data = filteredData.filter(row =>
+    !srch || TABLE_COLS.some(col => g(row, col).toLowerCase().includes(srch))
+  );
+
+  // Ordenar por columna activa
+  if (sortCol !== null) {
+    const col = TABLE_COLS[sortCol];
+    data = [...data].sort((a, b) => {
+      const va = g(a, col).toLowerCase();
+      const vb = g(b, col).toLowerCase();
+      return sortDir === 'asc'
+        ? va.localeCompare(vb, 'es')
+        : vb.localeCompare(va, 'es');
+    });
+  }
+
+  const totalPg = Math.max(1, Math.ceil(data.length / PAGE_SIZE));
+  if (currentPage > totalPg) currentPage = totalPg;
+  const slice = data.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  // ── Encabezado ──
+  document.getElementById('dthead').innerHTML = `<tr>
+    ${TABLE_COLS.map((col, i) => `
+      <th onclick="doSort(${i})" class="${sortCol === i ? sortDir : ''}">
+        ${col}<i class="fa-solid fa-sort si"></i>
+      </th>`).join('')}
+  </tr>`;
+
+  // ── Cuerpo ──
+  const tbody = document.getElementById('dtbody');
+  if (!slice.length) {
+    tbody.innerHTML = `<tr>
+      <td colspan="${TABLE_COLS.length}" class="empty">
+        <i class="fa-solid fa-inbox"></i>Sin registros
+      </td>
+    </tr>`;
+  } else {
+    tbody.innerHTML = slice.map(row => `
+      <tr>${TABLE_COLS.map(col => {
+        const v = g(row, col);
+        if (col === C.estado)  return `<td><span class="pill ${pillClass(v)}">${v || '—'}</span></td>`;
+        if (col === C.novedad) return `<td><span class="pill ${novClass(v)}">${v || '—'}</span></td>`;
+        return `<td title="${v}">${v || '—'}</td>`;
+      }).join('')}</tr>`
+    ).join('');
+  }
+
+  // ── Footer ──
+  document.getElementById('tinfo').textContent =
+    `${data.length} registros · Pág ${currentPage}/${totalPg}`;
+
+  // ── Paginación ──
+  const pages = [];
+  if (currentPage > 1) pages.push({ l: '‹', p: currentPage - 1 });
+  for (let p = Math.max(1, currentPage - 2); p <= Math.min(totalPg, currentPage + 2); p++) {
+    pages.push({ l: p, p });
+  }
+  if (currentPage < totalPg) pages.push({ l: '›', p: currentPage + 1 });
+
+  document.getElementById('tpag').innerHTML = pages.map(p => `
+    <button
+      class="pbtn ${p.p === currentPage && p.l !== '‹' && p.l !== '›' ? 'active' : ''}"
+      onclick="goPage(${p.p})">${p.l}
+    </button>`).join('');
+}
+
+/* ════════════════════════════════════
+   HELPERS DE TABLA
+   ════════════════════════════════════ */
+function doSort(i) {
+  if (sortCol === i) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  else { sortCol = i; sortDir = 'asc'; }
+  renderTable();
+}
+
+function goPage(p) {
+  currentPage = p;
+  renderTable();
+}
+
+/** Clase CSS para la píldora de Estado */
+function pillClass(v) {
+  if (!v) return 'pill-def';
+  const l = v.toLowerCase();
+  if (l.includes('finaliz'))               return 'pill-fin';
+  if (l.includes('pendient'))              return 'pill-pen';
+  if (l.includes('cancel'))               return 'pill-can';
+  if (l.includes('proceso') || l.includes('curso')) return 'pill-pro';
+  return 'pill-def';
+}
+
+/** Clase CSS para la píldora de Novedad */
+function novClass(v) {
+  if (!v || /sin novedad/i.test(v)) return 'pill-fin';
+  return 'pill-pen';
+}

@@ -1,0 +1,80 @@
+/* ══════════════════════════════════════════════════════
+   FILTERS.JS — Lógica de filtros dinámicos
+   ══════════════════════════════════════════════════════ */
+
+/** Pobla los selectores con los valores únicos de cada columna */
+function populateFilters() {
+  const map = {
+    'f-estado':    C.estado,
+    'f-cliente':   C.cliente,
+    'f-conductor': C.conductor,
+    'f-ciudad':    C.ciudad,
+    'f-depto':     C.depto,
+    'f-tipo':      C.tipo,
+    'f-novedad':   C.novedad,
+    'f-remitente': C.remitente,
+  };
+
+  Object.entries(map).forEach(([selId, col]) => {
+    const sel   = document.getElementById(selId);
+    const first = sel.options[0].text; // conserva el placeholder "Todos / Todas"
+    sel.innerHTML = `<option value="">${first}</option>`;
+
+    [...new Set(rawData.map(r => g(r, col)).filter(Boolean))]
+      .sort()
+      .forEach(v => {
+        const o = document.createElement('option');
+        o.value = o.textContent = v;
+        sel.appendChild(o);
+      });
+  });
+}
+
+/** Aplica todos los filtros activos sobre rawData → filteredData */
+function applyFilters() {
+  const from  = document.getElementById('f-from').value;
+  const to    = document.getElementById('f-to').value;
+  const vals  = {
+    estado:    document.getElementById('f-estado').value,
+    cliente:   document.getElementById('f-cliente').value,
+    conductor: document.getElementById('f-conductor').value,
+    ciudad:    document.getElementById('f-ciudad').value,
+    depto:     document.getElementById('f-depto').value,
+    tipo:      document.getElementById('f-tipo').value,
+    novedad:   document.getElementById('f-novedad').value,
+    remitente: document.getElementById('f-remitente').value,
+  };
+
+  filteredData = rawData.filter(row => {
+    // Filtro por rango de fechas
+    if (from || to) {
+      const d = parseFecha(g(row, C.fecha));
+      if (d) {
+        if (from && d < new Date(from))                    return false;
+        if (to   && d > new Date(to + 'T23:59:59'))        return false;
+      }
+    }
+    // Filtros de selector
+    if (vals.estado    && g(row, C.estado)    !== vals.estado)    return false;
+    if (vals.cliente   && g(row, C.cliente)   !== vals.cliente)   return false;
+    if (vals.conductor && g(row, C.conductor) !== vals.conductor) return false;
+    if (vals.ciudad    && g(row, C.ciudad)    !== vals.ciudad)    return false;
+    if (vals.depto     && g(row, C.depto)     !== vals.depto)     return false;
+    if (vals.tipo      && g(row, C.tipo)      !== vals.tipo)      return false;
+    if (vals.novedad   && g(row, C.novedad)   !== vals.novedad)   return false;
+    if (vals.remitente && g(row, C.remitente) !== vals.remitente) return false;
+    return true;
+  });
+
+  currentPage = 1;
+  renderAll();
+}
+
+/** Limpia todos los filtros y vuelve a renderizar */
+function clearFilters() {
+  ['f-from', 'f-to'].forEach(id => document.getElementById(id).value = '');
+  ['f-estado', 'f-cliente', 'f-conductor', 'f-ciudad',
+   'f-depto', 'f-tipo', 'f-novedad', 'f-remitente']
+    .forEach(id => document.getElementById(id).value = '');
+  applyFilters();
+}
